@@ -7,8 +7,9 @@ code is meant to stay.
 ## What Localflow is, and is not
 
 A menu-bar dictation app for Apple Silicon Macs: hold a key, speak, release, and the text is pasted at
-the cursor. English, or 25 European languages with the multilingual model; offline once its speech model
-is downloaded. Optionally (English only), a small local model cleans up the transcript (fillers, spoken
+the cursor. English; 25 European languages with the European model; or 14 languages, Arabic, Chinese,
+Japanese, Korean and Vietnamese among them, with the Global model; offline once its speech model is
+downloaded. Optionally (English only), a small local model cleans up the transcript (fillers, spoken
 self-corrections, lists), and a vocabulary keeps names and terms spelled right, learning from the user's
 own fixes.
 
@@ -51,13 +52,14 @@ Sources/LocalflowApp/
   AudioDevices.swift        Input device list and the "Automatic" choice
   AudioProcessing.swift     Optional silence removal and normalization of a finished recording
   SystemAudio.swift         Other audio while recording (pause, mute, lower) and the microphone boost
-  Transcriber.swift         ParakeetUnified (English) or ParakeetV3 (multilingual) + closing-period rule
+  Transcriber.swift         ParakeetUnified (English), ParakeetV3 (European) or FluidAudio's CoherePipeline
+                            (Global); closing-period rule, full-width Chinese punctuation
   ParakeetUnified.swift     The English model's pipeline: FluidAudio's features, CoreML encoder, LocalflowEngine's
                             RNNT decoder
-  ParakeetV3.swift          The multilingual model's pipeline: FluidAudio's CoreML preprocessor and encoder,
+  ParakeetV3.swift          The European model's pipeline: FluidAudio's CoreML preprocessor and encoder,
                             LocalflowEngine's TDT decoder, FluidAudio's retries, windows and seam repair
-  ShorterWindows.swift      Shorter copies of the speech models' encoders (and v3's preprocessor), derived
-  WindowMerge.swift         FluidAudio's merge of overlapping 15 s windows, for both speech models
+  ShorterWindows.swift      Shorter copies of the Parakeet models' encoders (and v3's preprocessor), derived
+  WindowMerge.swift         FluidAudio's merge of overlapping 15 s windows, for both Parakeet models
   SpeechModel.swift         The speech models: pinned file lists, download (shared with RewriteModel), removal
   TextInserter.swift        Pasteboard + synthetic ⌘V, clipboard restore, leading space; typing
   Rewriter.swift            Optional cleanup: S1-mini on Localflow's engine, drafting, output guard
@@ -97,7 +99,7 @@ Concurrency layout: UI-facing state is `@MainActor @Observable` (`DictationContr
 `ParakeetUnified`, `ParakeetV3`, `Rewriter`); Accessibility and spell-checker work is main-actor
 (`CorrectionLearner`, `Vocabulary.respell`); state shared with the tap thread or the audio thread lives
 behind `Mutex`/`Atomic` (`HotkeyMonitor`, `CaptureBuffer`, `LevelMeter`). The cleanup engine and each
-speech model's decoder run on their own threads (`pool.c`: one per performance core, the calling actor's
+Parakeet model's decoder run on their own threads (`pool.c`: one per performance core, the calling actor's
 thread included), synchronized with barriers that spin for 200 µs, then sleep, and C11 atomics: spinning
 only, a cleanup took up to 2 s while other processes kept every core busy (bench/README.md, "Cleanup
 engine").
@@ -143,16 +145,34 @@ differed by fp16 rounding, and the CPU preprocessor has copies of the same lengt
 (up to 5 s: 74 → 23 ms), with every core busy 81 → 28 ms. Cleanup is offered only with the English model:
 S1-mini was trained on English, and detecting each dictation's language would add latency.
 
+**Global model: Cohere Transcribe 2 Nano (int8 encoder) on the Neural Engine via FluidAudio's
+`CoherePipeline`,** for the languages neither Parakeet has: Arabic, Chinese, Japanese, Korean and
+Vietnamese (14 in all, nine of them also v3's). For the others it isn't the first choice: on
+dictation-like English it was less accurate than Unified (5.98 vs 5.38 WER on 4,200 clips) though better
+on meetings and calls, in German, French, Spanish and Polish it tied v3 (6.50 vs 6.26), and it takes ~180
+ms after release where the Parakeets take ~35 (FluidAudio's encoder always runs a 35 s window, with no
+shorter export, and the decoder takes ~5.7 ms per token). On its own languages, Common Voice and FLEURS:
+10.3 average WER (CER for Chinese and Japanese). It runs in clean mode, which drops fillers and
+repetitions itself, as cleanup is English only: as accurate as verbatim on dictation-like English and
+identical on read speech, worse only on conversation, whose references keep the fillers. The language is
+recognized in each dictation unless Settings › Models › Language names one
+(`AppSettings.speechLanguage`): over 930 clips detection was wrong on 3 of the 181 under 4 s and none of
+the longer ones, and naming the language moved average WER by under 0.3 either way, so Automatic is the
+default. Nano writes ASCII commas and question marks after Chinese characters;
+`Transcriber.fullWidthPunctuation` makes them full-width (FLEURS Mandarin CER with punctuation 13.1 →
+10.2%). `finalize` isn't applied: Nano ends its sentences itself.
+
 **Speech models are downloads, not part of the app**, so every model can be removed. The walkthrough's
-second step picks one (Multilingual preselected when the Mac's languages include one of v3's besides
-English) and downloads it while the user sets up the rest; Settings › Models downloads, switches and
-removes them, refusing to remove the last one. They live in the app folder's `models`; a model counts as
-installed when every pinned file is there at its size (contents are checked at download), and this is
-re-checked at each dictation, so a model deleted by hand falls back to another installed one, or to "No
-speech model" with Settings › Models opened. A failed download keeps its checked files and resumes on Try
-Again. The speech model (and the cleanup model) unload after a chosen idle time (Advanced settings › Model
-active duration), 1 minute by default: loading from CoreML's cache took ~60 ms plus the ~60 ms warm-up
-(localflow-bench, M4 Pro), and it starts when the recording's feedback appears, so it's done before the
+second step picks one (Global preselected when the Mac's languages include Arabic, Chinese, Japanese,
+Korean or Vietnamese, else European when they include one of v3's besides English) and downloads it while
+the user sets up the rest; Settings › Models downloads, switches and removes them, refusing to remove the
+last one. They live in the app folder's `models`; a model counts as installed when every pinned file is
+there at its size (contents are checked at download), and this is re-checked at each dictation, so a
+model deleted by hand falls back to another installed one, or to "No speech model" with Settings › Models
+opened. A failed download keeps its checked files and resumes on Try Again. The speech model (and the
+cleanup model) unload after a chosen idle time (Advanced settings › Model active duration), 1 minute by
+default: loading from CoreML's cache took ~60 ms plus the ~60 ms warm-up (Nano: ~130 plus ~190 ms;
+localflow-bench, M4 Pro), and it starts when the recording's feedback appears, so it's done before the
 user stops speaking.
 
 **Audio: CoreAudio AUHAL directly, not AVAudioEngine.** AVAudioEngine kept a stale input format after
@@ -202,21 +222,21 @@ length, and keeps the target's undo. Setting `AXValue` loses undo and fails in m
 characters is slow. The ⌘V key is resolved for the current keyboard layout, flags are set explicitly so
 held modifiers don't leak in, the entry is marked transient for clipboard managers, and the previous
 clipboard is restored after 1 s unless the user copied something meanwhile. A leading space is added only
-when Accessibility reports a non-space character before the cursor. In Localflow's own windows (the
-walkthrough's practice field) the text view is read directly and learning stays off: Accessibility
-queries to our own process would have to be answered by the main thread that is waiting for them.
-Advanced settings › Text input: the clipboard can keep the dictation instead of being restored,
-clipboard managers can be allowed to record it, pasting can be off (the text is only copied, with a
-notice), Shift held as a dictation ends presses Return after the paste, and "Simulate keypresses" types
-the text as key events that carry the characters themselves (`keyboardSetUnicodeString`), so it works
-with any keyboard layout.
+when Accessibility reports a non-space character before the cursor, and never next to Chinese or Japanese
+text, which doesn't separate words. In Localflow's own windows (the walkthrough's practice field) the
+text view is read directly and learning stays off: Accessibility queries to our own process would have to
+be answered by the main thread that is waiting for them. Advanced settings › Text input: the clipboard
+can keep the dictation instead of being restored, clipboard managers can be allowed to record it, pasting
+can be off (the text is only copied, with a notice), Shift held as a dictation ends presses Return after
+the paste, and "Simulate keypresses" types the text as key events that carry the characters themselves
+(`keyboardSetUnicodeString`), so it works with any keyboard layout.
 
 **Settings live in an app folder**: `~/Localflow` by default, holding `settings.json` (every setting and
-the vocabulary, readable JSON, every field optional so hand edits load), `models` (the cleanup model) and
-opt-in `recordings`. Per-Mac state stays in UserDefaults: the folder's location, the microphone, the
-walkthrough, the recording window's position. The file is written 0.3 s after the last change and at
-quit, read at launch and when the folder changes. Moving the folder moves its contents; choosing a
-location that already has a Localflow folder (a backup, another Mac) adopts its settings.
+the vocabulary, readable JSON, every field optional so hand edits load), `models` (the speech and cleanup
+models) and opt-in `recordings`. Per-Mac state stays in UserDefaults: the folder's location, the
+microphone, the walkthrough, the recording window's position. The file is written 0.3 s after the last
+change and at quit, read at launch and when the folder changes. Moving the folder moves its contents;
+choosing a location that already has a Localflow folder (a backup, another Mac) adopts its settings.
 
 **Sound while recording.** Pause, Mute or Lower (to 30%) other audio while recording, restored afterwards
 only if the user didn't change it meanwhile; and the microphone's input volume turned all the way up
@@ -395,16 +415,17 @@ Changing either means granting again; `tccutil reset Accessibility io.github.sna
 ideally re-run the own-voice test (`bench/dictation_script.txt`, `bench/user_manifest.py`). Then add or
 change a case of `SpeechModels.Kind` (repository, pinned revision, the file list printed by
 `scripts/speech-model-manifest.py`), load it in `Transcriber`, and record the new numbers in
-`bench/README.md`. The pipelines as shipped are `localflow-bench parakeet-unified-localflow` and
-`parakeet-v3-localflow` (the latter on the app's copy of the model, also with the multilingual test set,
-`bench/build_multilingual_testset.py`); a change to `ParakeetUnified`, `ParakeetV3`, `WindowMerge`,
-`ShorterWindows` or `rnnt.c` needs their transcripts compared with `parakeet-unified` and `parakeet-v3`
-(FluidAudio's) and with the previous run, differences explained (a decision tie: a logit margin far below
-the clip's median, in both decoders) and WER no worse. The decoders read the weights at the offsets the
-bundles' `model.mil` gives, and the windows are loaded only if they derive to the recorded SHA-256
-(CoreML crashes on a graph it can't parse), so another revision of a model means checking those offsets,
-comparing the windows' output with the 15 s window's (v3's are bit-identical on the M4 Pro; the log gives
-the new digests) and recording the new digests.
+`bench/README.md`. The pipelines as shipped are `localflow-bench parakeet-unified-localflow`,
+`parakeet-v3-localflow` and `cohere-nano-clean` (the latter two on the app's copy of the model, also with
+the multilingual test sets of `bench/build_multilingual_testset.py`; Nano with `BENCH_LANGUAGE=auto` as
+the app's default, on the Global test set from `--languages zh,ja,ko,ar,vi`); a change to
+`ParakeetUnified`, `ParakeetV3`, `WindowMerge`, `ShorterWindows` or `rnnt.c` needs their transcripts
+compared with `parakeet-unified` and `parakeet-v3` (FluidAudio's) and with the previous run, differences
+explained (a decision tie: a logit margin far below the clip's median, in both decoders) and WER no
+worse. The decoders read the weights at the offsets the bundles' `model.mil` gives, and the windows are
+loaded only if they derive to the recorded SHA-256 (CoreML crashes on a graph it can't parse), so another
+revision of a model means checking those offsets, comparing the windows' output with the 15 s window's
+(v3's are bit-identical on the M4 Pro; the log gives the new digests) and recording the new digests.
 
 **Changing the cleanup model.** Follow the cleanup section of bench/README.md: run candidates through
 `bench/rewrite_bench.py` (any model llama-server runs) and the shipped pipeline through
@@ -456,8 +477,8 @@ commits focused with an imperative subject and a body that explains why, and mer
 - macOS 27 renamed Privacy & Security › Accessibility to **Device Control and Data Access**;
   `Permissions.accessibilityPaneName` picks the right name.
 - In zsh, `log` is a shell builtin; use `/usr/bin/log`.
-- After a model is downloaded or the app folder moves, CoreML compiles the model once (~10 s, while the
-  status reads "Loading speech model…").
+- After a model is downloaded or the app folder moves, CoreML compiles the model once (~10 s, ~15 s for
+  Global, while the status reads "Loading speech model…").
 - Secure Keyboard Entry (password fields, some terminals, an open password or keychain dialog) hides
   key-down events from the tap but not modifier changes: the trigger still works, but chords can't be
   detected and `--selftest-keys` fails. `ioreg -l -w 0 | grep SecureInput` names the process.

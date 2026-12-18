@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func showOnboarding() {
         if onboardingWindow == nil {
             let window = makeWindow(
-                title: "Welcome to Localflow", size: NSSize(width: 640, height: 520), minSize: nil,
+                title: "Welcome to Localflow", size: NSSize(width: 640, height: 548), minSize: nil,
                 content: OnboardingView(controller: controller) { [weak self] in self?.onboardingWindow?.close() })
             window.delegate = self
             onboardingWindow = window

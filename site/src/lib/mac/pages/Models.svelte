@@ -5,25 +5,52 @@
     import Divider from "../Divider.svelte";
     import InfoButton from "../InfoButton.svelte";
     import Page from "../Page.svelte";
+    import Popup from "../Popup.svelte";
+    import Row from "../Row.svelte";
     import SectionTitle from "../SectionTitle.svelte";
-    import { settings, type SpeechModel } from "../../settings.svelte";
+    import { settings, speechModelNames, type SpeechLanguage, type SpeechModel } from "../../settings.svelte";
 
-    const languages =
+    const european =
         "Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, and Ukrainian";
-    const kinds: { kind: SpeechModel; name: string; badge: string; subtitle: string; size: string }[] = [
+    const global =
+        "Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, and Vietnamese";
+    const languages: { value: SpeechLanguage; title: string; separatorAfter?: boolean }[] = [
+        { value: "automatic", title: "Automatic", separatorAfter: true },
+        { value: "arabic", title: "Arabic" },
+        { value: "chinese", title: "Chinese" },
+        { value: "dutch", title: "Dutch" },
+        { value: "english", title: "English" },
+        { value: "french", title: "French" },
+        { value: "german", title: "German" },
+        { value: "greek", title: "Greek" },
+        { value: "italian", title: "Italian" },
+        { value: "japanese", title: "Japanese" },
+        { value: "korean", title: "Korean" },
+        { value: "polish", title: "Polish" },
+        { value: "portuguese", title: "Portuguese" },
+        { value: "spanish", title: "Spanish" },
+        { value: "vietnamese", title: "Vietnamese" },
+    ];
+    const kinds: { kind: SpeechModel; badge: string; subtitle: string; info?: string; size: string }[] = [
         {
             kind: "english",
-            name: "English",
             badge: "EN",
-            subtitle: "Parakeet Unified 0.6B · More accurate for English · Works with cleanup",
+            subtitle: "Parakeet Unified 0.6B · Most accurate for English · Works with cleanup",
             size: "614.1 MB",
         },
         {
-            kind: "multilingual",
-            name: "Multilingual",
+            kind: "european",
             badge: "25 languages",
             subtitle: "Parakeet v3 0.6B · 25 European languages · Cleanup isn't available",
+            info: `${european}. It recognizes the language as you speak and can't be set to one.`,
             size: "483.3 MB",
+        },
+        {
+            kind: "global",
+            badge: "14 languages",
+            subtitle: "Cohere Transcribe 2 Nano · Chinese, Japanese, Korean, Arabic and more · Cleanup isn't available",
+            info: `${global}. It recognizes the language as you speak, or you can name yours under Language once it's in use. For English the English model is more accurate, for the European languages the European model is as accurate, and both are about five times faster.`,
+            size: "529.8 MB",
         },
     ];
     const installedCount = $derived(Object.values(settings.models).filter((m) => m.kind === "installed").length);
@@ -37,7 +64,9 @@
             if (state.kind !== "downloading") return clearInterval(timers[kind]);
             const fraction = Math.min(1, state.fraction + 0.02 + Math.random() * 0.03);
             settings.models[kind] = fraction >= 1 ? { kind: "installed" } : { kind: "downloading", fraction };
-            if (fraction >= 1) clearInterval(timers[kind]);
+            if (fraction < 1) return;
+            clearInterval(timers[kind]);
+            settings.speechModel = kind; // As in the app, a model just downloaded is the one in use.
         }, 80);
     }
 
@@ -48,7 +77,8 @@
 
     function remove(kind: SpeechModel) {
         settings.models[kind] = { kind: "absent" };
-        if (settings.speechModel === kind) settings.speechModel = kind === "english" ? "multilingual" : "english";
+        const installed = kinds.find((k) => settings.models[k.kind].kind === "installed");
+        if (settings.speechModel === kind && installed) settings.speechModel = installed.kind;
     }
 </script>
 
@@ -65,11 +95,9 @@
             <div class="model">
                 <div class="text">
                     <div class="name">
-                        <span>{model.name}</span>
+                        <span>{speechModelNames[model.kind]}</span>
                         <span class="badge">{model.badge}</span>
-                        {#if model.kind === "multilingual"}
-                            <InfoButton text="{languages}. It recognizes the language as you speak, so you can switch between them." />
-                        {/if}
+                        {#if model.info}<InfoButton text={model.info} />{/if}
                     </div>
                     <div class="subtitle">{model.subtitle}</div>
                 </div>
@@ -84,7 +112,7 @@
                             class="trash"
                             disabled={installedCount === 1}
                             title={installedCount === 1 ? "Localflow needs one speech model" : `Remove (${model.size})`}
-                            aria-label="Remove the {model.name} model"
+                            aria-label="Remove the {speechModelNames[model.kind]} model"
                             onclick={() => remove(model.kind)}
                         >
                             <Trash size={12} strokeWidth={1.8} />
@@ -101,6 +129,22 @@
             </div>
         {/each}
     </Card>
+    {#if settings.speechModel === "global"}
+        <SectionTitle title="Language" />
+        <Card>
+            <Row
+                title="Language you speak"
+                info="The Global model transcribes in this language. Automatic recognizes the language of each dictation, but it can pick the wrong one when a dictation is only a few seconds long."
+            >
+                <Popup
+                    label="Language you speak"
+                    value={settings.speechLanguage}
+                    options={languages}
+                    onchange={(v) => (settings.speechLanguage = v)}
+                />
+            </Row>
+        </Card>
+    {/if}
 </Page>
 
 <style>

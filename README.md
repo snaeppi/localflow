@@ -4,14 +4,14 @@
 </h1>
 
 Yet another dictation app for the macOS menu bar: hold a key, speak, release, and the text is pasted
-at the cursor. Speech is transcribed on the Mac with NVIDIA's Parakeet models, in English or in 25
-European languages, and a small optional model cleans up the transcript. Your audio and text never
-leave the Mac.
+at the cursor. Speech is transcribed on the Mac by the model you choose: English, 25 European languages,
+or 14 languages including Arabic, Chinese, Japanese, Korean and Vietnamese. A small optional model cleans
+up English transcripts. Your audio and text never leave the Mac.
 
 [snaeppi.github.io/localflow](https://snaeppi.github.io/localflow/) has a working copy of its Settings
 window and replays a few dictations, so you can see how it behaves without installing it.
 
-It is built and tuned on an M4 Pro. The speech models' decoders and the cleanup model run on
+It is built and tuned on an M4 Pro. The Parakeet speech models' decoders and the cleanup model run on
 Localflow's own C code instead of the usual libraries, and the cleanup model uses the SME matrix units
 of M4 and newer chips; other Apple Silicon Macs run the same code on NEON. [Speed](#speed) has the
 measurements against FluidAudio, llama.cpp and MLX.
@@ -63,7 +63,7 @@ right after dictating ("Nyam" → Niamh), Localflow adds it for you, so the next
 turn off **Learn from corrections** to stop that. Learning works in most apps, but not in VS
 Code and editors built on it.
 
-Settings, vocabulary and the cleanup model live in **~/Localflow** (Advanced settings › App folder
+Settings, vocabulary and the models live in **~/Localflow** (Advanced settings › App folder
 location moves it; choosing a location that already has a Localflow folder, from a backup or another
 Mac, uses its settings). `settings.json` is plain JSON, read at launch.
 
@@ -81,17 +81,34 @@ scripts/build-app.sh --install   # builds, signs, copies to /Applications, launc
 
 The app holds no speech model: it downloads the one you choose, and only touches the network for that
 and, if you turn on cleanup, for its model. After a model is downloaded CoreML compiles it once (~10 s,
-while the status reads "Loading speech model…").
+~15 s for Global, while the status reads "Loading speech model…").
 
 On first launch a short walkthrough lets you choose a speech model, which downloads while you go on:
-- **English** (Parakeet Unified 0.6B, 0.6 GB): more accurate for English, and the one cleanup works
+- **English** (Parakeet Unified 0.6B, 0.6 GB): the most accurate for English, and the one cleanup works
   with.
-- **Multilingual** (Parakeet v3 0.6B, 0.5 GB): 25 European languages (Bulgarian, Croatian, Czech, Danish,
+- **European** (Parakeet v3 0.6B, 0.5 GB): 25 European languages (Bulgarian, Croatian, Czech, Danish,
   Dutch, English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian,
   Maltese, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish, Ukrainian),
   recognized as you speak; no cleanup.
+- **Global** (Cohere Transcribe 2 Nano, 0.5 GB): 14 languages (Arabic, Chinese, Dutch, English, French,
+  German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish, Vietnamese), recognized as you
+  speak or set under Settings › Models › Language. It drops filler words and repeated words on its
+  own; no cleanup.
 
-Settings › Models downloads the other one, switches between them and removes the one you don't use. The
+The walkthrough suggests the one that fits your Mac's languages. Measured on public test sets
+([bench/README.md](bench/README.md#cohere-transcribe-2-nano-the-global-model)):
+
+| | English | European | Global |
+|---|---|---|---|
+| English, dictation-like speech | **4.4** | 5.4 | 5.1 |
+| German, French, Spanish, Polish | – | 6.3 | 6.5 |
+| Arabic, Chinese, Japanese, Korean, Vietnamese | – | – | 10.3 |
+| Transcription after release (median) | 33 ms | 35 ms | ~200 ms |
+
+Error rates in % of words (of characters for Chinese and Japanese); 6.3 against 6.5 is within the
+measurement's noise.
+
+Settings › Models downloads the others, switches between them and removes the ones you don't use. The
 walkthrough then asks for two permissions, tests the microphone, and lets you try a dictation:
 - **Microphone** (prompted).
 - **Accessibility**, to detect the shortcut and paste: System Settings › Privacy & Security ›
@@ -113,8 +130,15 @@ when another app uses the GPU. Details: [bench/README.md](bench/README.md#transc
 
 **Parakeet Unified, on the Neural Engine**: on dictation-style speech it ties Cohere Transcribe 2B (the
 most accurate model tested), which took ~150 ms per dictation on the GPU, uses almost no RAM, and doesn't
-slow down while the GPU is saturated, where GPU models slowed to 0.7–3 s. The multilingual Parakeet v3
-runs the same way. Full methodology and numbers: [bench/README.md](bench/README.md).
+slow down while the GPU is saturated, where GPU models slowed to 0.7–3 s. The European model, Parakeet
+v3, runs the same way. Full methodology and numbers: [bench/README.md](bench/README.md).
+
+**Cohere Transcribe 2 Nano, on the Neural Engine**, for languages the Parakeet models don't have. Its
+published English average on the Open ASR Leaderboard beats theirs, and here it was the more accurate on
+meetings and calls, but on dictation-style speech the English model was more accurate and five times
+faster, and in the European languages they share it ties Parakeet v3. So Global is the model for Arabic,
+Chinese, Japanese, Korean and Vietnamese, or for switching between those and the European languages it
+has.
 
 ## Speed
 
@@ -122,8 +146,8 @@ Measured on an M4 Pro (8 performance and 4 efficiency cores, 16-core GPU, macOS 
 October 2026.
 
 From key release to the text pasted, in the app, over 55 test dictations of 3–53 s played on the
-speakers into the built-in microphone with the recording window on: a median of 57 ms, 82 ms with
-cleanup. Under 15 s of speech it stayed under 85 ms (160 ms with cleanup); 40–50 s took about 0.2 s
+speakers into the built-in microphone with the recording window on, with the English model: a median of
+57 ms, 82 ms with cleanup. Under 15 s of speech it stayed under 85 ms (160 ms with cleanup); 40–50 s took about 0.2 s
 (0.4 s). Method and breakdown: [bench/README.md](bench/README.md#in-app-latency).
 
 The tables compare the two steps that take most of that time with the same models on other libraries,
@@ -132,14 +156,14 @@ Versions, method and commands: [bench/README.md](bench/README.md#comparison-with
 
 Speech to text, 420 clips of 2–25 s from six public test sets:
 
-| | English (Parakeet Unified) | WER | Multilingual (Parakeet v3) | WER |
+| | English (Parakeet Unified) | WER | European (Parakeet v3) | WER |
 |---|---|---|---|---|
 | Localflow (Neural Engine and CPU) | 34 ms (p90 52) | 7.29 | 35 ms (p90 51) | 7.97 |
 | FluidAudio 0.17.7 (Neural Engine) | 86 ms (p90 109) | 7.32 | 83 ms (p90 108) | 7.95 |
 | MLX, mlx-audio 0.6.1 (GPU) | | | 101 ms (p90 173) | 8.00 |
 
 WER is the word error rate in %; Localflow's transcripts differ from FluidAudio's only where the model's
-choice is a near tie.
+choice is a near tie. The Global model runs FluidAudio's pipeline as it is.
 
 Transcript cleanup, S1-mini with 8-bit weights, 220 dictations:
 
@@ -190,4 +214,5 @@ because the load kept the chip from slowing down between dictations.
 ## License
 
 Apache 2.0, see [LICENSE](LICENSE). The models aren't part of the repository and keep their own
-licenses: NVIDIA's Parakeet models are CC BY 4.0, S1-mini by Superwhisper is Apache 2.0.
+licenses: NVIDIA's Parakeet models are CC BY 4.0, Cohere Transcribe 2 Nano and S1-mini by Superwhisper
+are Apache 2.0.

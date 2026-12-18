@@ -2,7 +2,7 @@
     // A pop-up button (SwiftUI's Picker in a form): its menu opens over it with the current choice checked.
     import type { Component } from "svelte";
     import ChevronsUpDown from "@lucide/svelte/icons/chevrons-up-down";
-    import Menu from "./Menu.svelte";
+    import Menu, { type MenuItem } from "./Menu.svelte";
     import { useStage } from "./stage";
 
     let {
@@ -12,7 +12,13 @@
         onchange,
     }: {
         value: T;
-        options: { value: T; title: string; icon?: Component<{ size?: number; strokeWidth?: number }> }[];
+        options: {
+            value: T;
+            title: string;
+            icon?: Component<{ size?: number; strokeWidth?: number }>;
+            /** A separator line after this choice in the menu. */
+            separatorAfter?: boolean;
+        }[];
         label: string;
         onchange: (value: T) => void;
     } = $props();
@@ -25,9 +31,10 @@
     function show() {
         if (!button) return;
         const rect = stage.toStage(button.getBoundingClientRect());
-        const index = options.findIndex((o) => o.value === value);
-        // The checked item over the button, as macOS opens pop-up menus.
-        menu = { x: rect.x - 22, y: rect.y - 3 - Math.max(0, index) * 24, width: rect.width + 30 };
+        const index = Math.max(0, options.findIndex((o) => o.value === value));
+        const separators = options.slice(0, index).filter((o) => o.separatorAfter).length;
+        // The checked item over the button, as macOS opens pop-up menus (items 24 px, separators 11 px).
+        menu = { x: rect.x - 22, y: rect.y - 3 - index * 24 - separators * 11, width: rect.width + 30 };
     }
 </script>
 
@@ -43,7 +50,10 @@
         y={menu.y}
         width={menu.width}
         onclose={() => (menu = null)}
-        items={options.map((o) => ({ label: o.title, icon: o.icon, checked: o.value === value, action: () => onchange(o.value) }))}
+        items={options.flatMap((o): MenuItem[] => [
+            { label: o.title, icon: o.icon, checked: o.value === value, action: () => onchange(o.value) },
+            ...(o.separatorAfter ? [{ separator: true } as const] : []),
+        ])}
     />
 {/if}
 

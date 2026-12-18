@@ -170,13 +170,23 @@ final class TextInserter {
     // MARK: Spacing
 
     /// Prefixes a space when the text would otherwise run into the word before the cursor,
-    /// e.g. dictating a second sentence after the first. Only applied when the focused field
-    /// exposes its contents through Accessibility; otherwise the text is inserted as-is.
+    /// e.g. dictating a second sentence after the first; Chinese and Japanese are written without
+    /// spaces, so they get none. Only applied when the focused field exposes its contents through
+    /// Accessibility; otherwise the text is inserted as-is.
     private static func spaced(_ text: String) -> String {
-        guard let previous = characterBeforeCursor(), !previous.isWhitespace,
+        guard let first = text.first, !writtenWithoutSpaces(first),
+            let previous = characterBeforeCursor(), !previous.isWhitespace, !writtenWithoutSpaces(previous),
             !"([{<\"'“‘/@#`$".contains(previous)
         else { return text }
         return " " + text
+    }
+
+    /// Han, kana, CJK punctuation and full-width forms. (Korean is written with spaces.)
+    private static func writtenWithoutSpaces(_ character: Character) -> Bool {
+        guard let scalar = character.unicodeScalars.first?.value else { return false }
+        return (0x3000...0x30FF).contains(scalar) || (0x3400...0x4DBF).contains(scalar)
+            || (0x4E00...0x9FFF).contains(scalar) || (0xF900...0xFAFF).contains(scalar)
+            || (0xFF00...0xFFEF).contains(scalar) || (0x20000...0x3134F).contains(scalar)
     }
 
     private static func characterBeforeCursor() -> Character? {

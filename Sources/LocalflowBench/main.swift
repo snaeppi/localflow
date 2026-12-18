@@ -4,7 +4,7 @@
 //
 // usage: localflow-bench <engine> <manifest.jsonl> <out-prefix> [--limit N]
 //   engines: parakeet-v2 parakeet-v3 parakeet-v3-localflow parakeet-ultra phonon2 parakeet-unified
-//            parakeet-unified-vocab parakeet-unified-localflow cohere apple-speech
+//            parakeet-unified-vocab parakeet-unified-localflow cohere cohere-nano cohere-nano-clean apple-speech
 
 @preconcurrency import AVFoundation
 import CoreML
@@ -18,6 +18,8 @@ struct Clip: Decodable {
     let duration: Double
     /// Terms for vocabulary boosting (`parakeet-unified-vocab` only).
     let dictionary: [String]?
+    /// Spoken language (build_multilingual_testset.py); English when absent (`cohere-nano*` only).
+    let language: String?
 }
 
 protocol Engine: AnyObject {
@@ -156,6 +158,45 @@ final class CohereEngine: Engine {
     }
 }
 
+/// Cohere Transcribe 2 Nano as the app's Global model runs it (Transcriber.swift): FluidAudio's `CoherePipeline`
+/// with the INT8 encoder and FP16 decoder on the Neural Engine, on the app's copy of the model (Settings › Models),
+/// told each clip's language (or detecting it, with `BENCH_LANGUAGE=auto`), in the given transcript mode. The app
+/// runs clean mode and also turns Chinese punctuation full-width, which `cohere-nano*` leaves out.
+final class CohereNanoEngine: Engine {
+    let mode: CohereAsrConfig.TranscriptMode
+    let pipeline = CoherePipeline()
+    var models: CoherePipeline.LoadedModels?
+    var language: CohereAsrConfig.Language? = .english
+    let dir = FileManager.default.homeDirectoryForCurrentUser
+        .appending(path: "Localflow/models/cohere-transcribe-2.0-nano-coreml/q8")
+
+    init(_ mode: CohereAsrConfig.TranscriptMode) { self.mode = mode }
+
+    func prepare() async throws {
+        guard FileManager.default.fileExists(atPath: dir.appending(path: "vocab.json").path) else {
+            throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: dir.path])
+        }
+    }
+
+    func load() async throws {
+        models = try await CoherePipeline.loadModels(
+            encoderDir: dir, decoderDir: dir, vocabDir: dir, model: .transcribe2Nano, decoderVariant: .v4,
+            wordTimestamps: false)
+    }
+
+    func transcribe(_ samples: [Float]) async throws -> String {
+        let r = try await pipeline.transcribeLong(
+            audio: samples, models: models!, language: language, transcriptMode: mode)
+        if ProcessInfo.processInfo.environment["BENCH_BREAKDOWN"] != nil {
+            let line = String(
+                format: "enc %.1f ms  dec %.1f ms  tokens %d\n", r.encoderSeconds * 1000, r.decoderSeconds * 1000,
+                r.tokenIds.count)
+            FileHandle.standardError.write(Data(line.utf8))
+        }
+        return r.text
+    }
+}
+
 final class AppleSpeechEngine: Engine {
     let locale = Locale(identifier: "en-US")
     var format: AVAudioFormat?
@@ -245,6 +286,8 @@ func makeEngine(_ name: String) -> Engine? {
     case "parakeet-unified-vocab": UnifiedVocabEngine()
     case "parakeet-unified-localflow": LocalflowUnifiedEngine()
     case "cohere": CohereEngine()
+    case "cohere-nano": CohereNanoEngine(.verbatim)
+    case "cohere-nano-clean": CohereNanoEngine(.clean)
     case "apple-speech": AppleSpeechEngine()
     default: nil
     }
@@ -307,6 +350,9 @@ struct Bench {
             let procMs = now() - t
             if idleMs > 0 { try await Task.sleep(for: .milliseconds(idleMs)) }
             if let engine = engine as? UnifiedVocabEngine { try await engine.use(clip.dictionary) }
+            if let engine = engine as? CohereNanoEngine {
+                engine.language = env["BENCH_LANGUAGE"] == "auto" ? nil : .init(rawValue: clip.language ?? "en")!
+            }
             t = now()
             let hyp = try await engine.transcribe(samples)
             let ms = now() - t

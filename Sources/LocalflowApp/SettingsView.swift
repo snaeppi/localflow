@@ -678,6 +678,7 @@ private struct ModelsPage: View {
     let deviceButton: DeviceButton
 
     var body: some View {
+        @Bindable var settings = controller.settings
         ScrollView {
             VStack(spacing: 10) {
                 if controller.activeSpeechModel == nil {
@@ -701,6 +702,25 @@ private struct ModelsPage: View {
                     ForEach(SpeechModels.Kind.allCases) { kind in
                         if kind != SpeechModels.Kind.allCases.first { CardDivider() }
                         SpeechModelRow(kind: kind, controller: controller)
+                    }
+                }
+                if settings.speechModel == .global {
+                    SectionTitle("Language")
+                    Card {
+                        SettingRow(
+                            title: "Language you speak",
+                            info: "The Global model transcribes in this language. Automatic recognizes the language of each dictation, but it can pick the wrong one when a dictation is only a few seconds long."
+                        ) {
+                            Picker("Language you speak", selection: $settings.speechLanguage) {
+                                Text(SpeechModels.Language.automatic.name).tag(SpeechModels.Language.automatic)
+                                Divider()
+                                ForEach(SpeechModels.Language.allCases.filter { $0 != .automatic }) {
+                                    Text($0.name).tag($0)
+                                }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+                        }
                     }
                 }
             }
@@ -729,12 +749,8 @@ private struct SpeechModelRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(kind.name).font(.system(size: 13))
-                    LanguageBadge(text: kind == .english ? "EN" : "25 languages")
-                    if kind == .multilingual {
-                        InfoButton(
-                            SpeechModels.Kind.multilingualLanguages.formatted(.list(type: .and))
-                                + ". It recognizes the language as you speak, so you can switch between them.")
-                    }
+                    LanguageBadge(text: badge)
+                    if let info { InfoButton(info) }
                 }
                 Text(subtitle).font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -747,10 +763,31 @@ private struct SpeechModelRow: View {
         .frame(minHeight: 52)
     }
 
+    private var badge: String {
+        switch kind {
+        case .english: "EN"
+        case .european: "\(SpeechModels.Kind.europeanLanguages.count) languages"
+        case .global: "\(SpeechModels.Kind.globalLanguages.count) languages"
+        }
+    }
+
+    private var info: String? {
+        switch kind {
+        case .english: nil
+        case .european:
+            SpeechModels.Kind.europeanLanguages.formatted(.list(type: .and))
+                + ". It recognizes the language as you speak and can't be set to one."
+        case .global:
+            SpeechModels.Kind.globalLanguages.formatted(.list(type: .and))
+                + ". It recognizes the language as you speak, or you can name yours under Language once it's in use. For English the English model is more accurate, for the European languages the European model is as accurate, and both are about five times faster."
+        }
+    }
+
     private var subtitle: String {
         switch kind {
-        case .english: "\(kind.modelName) · More accurate for English · Works with cleanup"
-        case .multilingual: "\(kind.modelName) · 25 European languages · Cleanup isn't available"
+        case .english: "\(kind.modelName) · Most accurate for English · Works with cleanup"
+        case .european: "\(kind.modelName) · 25 European languages · Cleanup isn't available"
+        case .global: "\(kind.modelName) · Chinese, Japanese, Korean, Arabic and more · Cleanup isn't available"
         }
     }
 
@@ -797,7 +834,7 @@ private struct SpeechModelRow: View {
         let alert = NSAlert()
         alert.messageText = "Remove the \(kind.name) model?"
         alert.informativeText = controller.activeSpeechModel == kind
-            ? "Localflow switches to the other model. You can download this one again (\(size))."
+            ? "Localflow switches to another installed model. You can download this one again (\(size))."
             : "You can download it again (\(size))."
         alert.addButton(withTitle: "Remove")
         alert.addButton(withTitle: "Cancel")
@@ -835,7 +872,7 @@ private struct CleanupPage: View {
                     Card {
                         SettingRow(
                             title: "Cleanup works with the English speech model",
-                            subtitle: "Its model was trained on English only. You're dictating with the multilingual model."
+                            subtitle: "Its model was trained on English only. You're dictating with the \(settings.speechModel.name) model."
                         ) {
                             Button("Models…", action: showModels)
                         }

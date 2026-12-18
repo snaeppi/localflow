@@ -7,10 +7,11 @@
     import Row from "../Row.svelte";
     import SectionTitle from "../SectionTitle.svelte";
     import Switch from "../Switch.svelte";
-    import { navigation, settings } from "../../settings.svelte";
+    import { navigation, settings, speechModelNames } from "../../settings.svelte";
     import { setCleanup } from "../../cleanup";
 
     const supported = $derived(settings.speechModel === "english");
+    const modelName = $derived(speechModelNames[settings.speechModel]);
     // Real outputs of the model for these transcripts (as in the app).
     const examples = [
         ["Can you send me the the report by, uh, tomorrow morning?", "Can you send me the report by tomorrow morning?"],
@@ -32,7 +33,7 @@
         <Card>
             <Row
                 title="Cleanup works with the English speech model"
-                subtitle="Its model was trained on English only. You're dictating with the multilingual model."
+                subtitle="Its model was trained on English only. You're dictating with the {modelName} model."
             >
                 <button class="push" onclick={() => (navigation.page = "models")}>Models…</button>
             </Row>

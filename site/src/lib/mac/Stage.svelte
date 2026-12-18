@@ -53,7 +53,7 @@
             <div class="slot settings-slot"><SettingsWindow onclose={() => (navigation.mode = "dictation")} /></div>
         {:else}
             {#key scene.id}
-                <div class="slot app-slot"><AppWindow app={scene.app} sceneId={scene.id} french={scene.model === "multilingual"} /></div>
+                <div class="slot app-slot"><AppWindow app={scene.app} sceneId={scene.id} french={scene.model === "european"} /></div>
             {/key}
             <Caption />
         {/if}

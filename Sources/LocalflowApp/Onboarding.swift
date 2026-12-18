@@ -374,9 +374,11 @@ private struct ModelChoice: View {
 
     private var description: String {
         switch kind {
-        case .english: "More accurate for English. Works with cleanup, which removes filler words and applies spoken corrections."
-        case .multilingual:
-            "25 European languages: \(SpeechModels.Kind.multilingualLanguages.formatted(.list(type: .and))). Cleanup isn’t available: it only knows English."
+        case .english: "Most accurate for English. Works with cleanup, which removes filler words and applies spoken corrections."
+        case .european:
+            "25 European languages: \(SpeechModels.Kind.europeanLanguages.formatted(.list(type: .and))). Cleanup isn’t available: it only knows English."
+        case .global:
+            "14 languages: \(SpeechModels.Kind.globalLanguages.formatted(.list(type: .and))). Transcribes in ~0.2 s instead of the others’ ~0.03 s, and cleanup isn’t available."
         }
     }
 }

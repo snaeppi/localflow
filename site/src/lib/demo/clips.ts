@@ -29,7 +29,7 @@ export interface Scene {
     app: AppKind;
     clip: Clip;
     /** The speech model the recording needs. */
-    model: "english" | "multilingual";
+    model: "english" | "european";
 }
 
 export const scenes: Scene[] = [
@@ -37,5 +37,5 @@ export const scenes: Scene[] = [
     { id: "mail", title: "Mail", app: "mail", clip: clips["format-017"], model: "english" },
     { id: "notes", title: "Notes", app: "notes", clip: clips["format-013"], model: "english" },
     { id: "editor", title: "Code editor", app: "editor", clip: clips["dictionary-006"], model: "english" },
-    { id: "french", title: "Français", app: "notes", clip: clips["multilingual-fr"], model: "multilingual" },
+    { id: "french", title: "Français", app: "notes", clip: clips["multilingual-fr"], model: "european" },
 ];

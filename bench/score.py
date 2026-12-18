@@ -2,9 +2,11 @@
 
 Normalized WER uses the Whisper English normalizer (same as the Open ASR Leaderboard), or Whisper's
 basic normalizer for clips whose manifest `language` isn't English (build_multilingual_testset.py),
-pooled per subset. "PnC WER" is computed on the subsets whose references keep punctuation and casing
-(Common Voice, FLEURS, user*) with whitespace tokenization, so it also counts formatting errors a
-dictation user would have to fix by hand.
+pooled per subset; Arabic loses its vowel marks first. Chinese and Japanese, written without spaces, get
+the character error rate instead (normalized, spaces removed), as the Open ASR Leaderboard reports them.
+"PnC WER" is computed on the subsets whose references keep punctuation and casing (Common Voice, FLEURS,
+user*) with whitespace tokenization, so it also counts formatting errors a dictation user would have to
+fix by hand (Chinese and Japanese left out).
 
 usage: python bench/score.py MANIFEST RESULTS_DIR [engine ...]
 """
@@ -16,10 +18,18 @@ from whisper_normalizer.basic import BasicTextNormalizer
 from whisper_normalizer.english import EnglishTextNormalizer
 
 english, basic = EnglishTextNormalizer(), BasicTextNormalizer()
+# Arabic references mark some vowels (and hamza) that transcripts leave out; the basic normalizer would turn
+# each mark into a space, so for Arabic marks are dropped instead (which also merges the alef variants).
+unmarked = BasicTextNormalizer(remove_diacritics=True)
 
 
 def norm(text, clip):
-    return english(text) if clip.get("language", "en") == "en" else basic(text)
+    language = clip.get("language", "en")
+    return english(text) if language == "en" else unmarked(text) if language == "ar" else basic(text)
+
+
+# Languages written without spaces between words, scored by characters.
+CER_LANGUAGES = {"zh", "ja"}
 
 
 def keeps_formatting(subset):
@@ -37,6 +47,14 @@ def wer(refs, hyps):
         return float("nan")
     refs, hyps = zip(*pairs)
     return 100 * jiwer.wer(list(refs), [h if h.strip() else "<empty>" for h in hyps])
+
+
+def cer(refs, hyps):
+    pairs = [(r.replace(" ", ""), h.replace(" ", "")) for r, h in zip(refs, hyps) if r.strip()]
+    if not pairs:
+        return float("nan")
+    refs, hyps = zip(*pairs)
+    return 100 * jiwer.cer(list(refs), [h or "<empty>" for h in hyps])
 
 
 def pct(xs, q):
@@ -64,11 +82,14 @@ def main():
         per = {}
         for s in subsets:
             ids = [i for i, m in manifest.items() if m["subset"] == s and i in hyps]
-            per[s] = wer([norm(manifest[i]["text"], manifest[i]) for i in ids], [norm(hyps[i]["hyp"], manifest[i]) for i in ids])
+            rate = cer if any(manifest[i].get("language") in CER_LANGUAGES for i in ids) else wer
+            per[s] = rate([norm(manifest[i]["text"], manifest[i]) for i in ids], [norm(hyps[i]["hyp"], manifest[i]) for i in ids])
         row["wer"] = per
         row["wer_avg"] = statistics.mean(per.values())
-        # References with punctuation and casing: Common Voice, FLEURS and your own read script.
-        cv = [i for i, m in manifest.items() if keeps_formatting(m["subset"]) and i in hyps]
+        # References with punctuation and casing: Common Voice, FLEURS and your own read script; not Chinese or
+        # Japanese, which have no spaces to split words at.
+        cv = [i for i, m in manifest.items()
+              if keeps_formatting(m["subset"]) and m.get("language") not in CER_LANGUAGES and i in hyps]
         row["pnc_wer_cv"] = wer([pnc(manifest[i]["text"]) for i in cv], [pnc(hyps[i]["hyp"]) for i in cv])
         ms = [hyps[i]["ms"] for i in hyps]
         row["p50_ms"], row["p90_ms"], row["max_ms"] = pct(ms, 0.5), pct(ms, 0.9), max(ms)
