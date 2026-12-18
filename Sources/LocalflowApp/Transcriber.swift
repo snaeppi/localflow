@@ -96,9 +96,10 @@ actor Transcriber {
             // otherwise. On dictation-like speech it was as accurate as verbatim mode; it scored worse only on
             // conversation, whose references keep the fillers (bench/README.md).
             let result = try await pipeline.transcribeLong(
-                audio: audio, models: models, language: language.code.flatMap(CohereAsrConfig.Language.init),
+                audio: audio, models: models, language: Self.cohereLanguage(for: language),
                 transcriptMode: .clean)
-            return Self.fullWidthPunctuation(result.text.trimmingCharacters(in: .whitespacesAndNewlines))
+            let text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return language == .japanese ? text : Self.fullWidthPunctuation(text)
         }
     }
 
@@ -133,7 +134,27 @@ actor Transcriber {
         return result
     }
 
-    private static func isHan(_ character: Character) -> Bool {
+    private static func cohereLanguage(for language: SpeechModels.Language) -> CohereAsrConfig.Language? {
+        switch language {
+        case .automatic: nil
+        case .arabic: .arabic
+        case .chinese: .chinese
+        case .dutch: .dutch
+        case .english: .english
+        case .french: .french
+        case .german: .german
+        case .greek: .greek
+        case .italian: .italian
+        case .japanese: .japanese
+        case .korean: .korean
+        case .polish: .polish
+        case .portuguese: .portuguese
+        case .spanish: .spanish
+        case .vietnamese: .vietnamese
+        }
+    }
+
+    static func isHan(_ character: Character) -> Bool {
         guard let scalar = character.unicodeScalars.first?.value else { return false }
         return (0x3400...0x4DBF).contains(scalar) || (0x4E00...0x9FFF).contains(scalar)
             || (0xF900...0xFAFF).contains(scalar) || (0x20000...0x3134F).contains(scalar)

@@ -351,7 +351,15 @@ struct Bench {
             if idleMs > 0 { try await Task.sleep(for: .milliseconds(idleMs)) }
             if let engine = engine as? UnifiedVocabEngine { try await engine.use(clip.dictionary) }
             if let engine = engine as? CohereNanoEngine {
-                engine.language = env["BENCH_LANGUAGE"] == "auto" ? nil : .init(rawValue: clip.language ?? "en")!
+                if env["BENCH_LANGUAGE"] == "auto" {
+                    engine.language = nil
+                } else {
+                    let code = clip.language ?? "en"
+                    guard let language = CohereAsrConfig.Language(rawValue: code) else {
+                        throw CohereAsrError.invalidInput("Unsupported language '\(code)' for clip \(clip.id)")
+                    }
+                    engine.language = language
+                }
             }
             t = now()
             let hyp = try await engine.transcribe(samples)

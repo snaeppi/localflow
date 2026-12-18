@@ -704,7 +704,7 @@ private struct ModelsPage: View {
                         SpeechModelRow(kind: kind, controller: controller)
                     }
                 }
-                if settings.speechModel == .global {
+                if controller.activeSpeechModel == .global {
                     SectionTitle("Language")
                     Card {
                         SettingRow(
@@ -886,7 +886,7 @@ private struct CleanupPage: View {
                             Button("Models…", action: showModels)
                         }
                     }
-                    if settings.cleanup || model.isInstalled {
+                    if showsModelRow {
                         CardDivider()
                         modelRow
                     }
@@ -919,6 +919,14 @@ private struct CleanupPage: View {
                 title: "Cleanup",
                 info: "Cleanup uses [\(RewriteModel.name)](\(RewriteModel.licenseURL)), a small language model trained for exactly this. It is downloaded once from Hugging Face (1.5 GB; 0.9 GB on disk), runs on this Mac like transcription, and adds about 25 ms."
             ) { deviceButton }
+        }
+    }
+
+    private var showsModelRow: Bool {
+        if settings.cleansUp { return true }
+        switch model.state {
+        case .installed, .downloading, .preparing: return true
+        case .absent, .failed: return false
         }
     }
 

@@ -13,6 +13,20 @@ final class SpeechModels {
     enum Kind: String, CaseIterable, Codable, Identifiable {
         case english, european, global
 
+        nonisolated init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            let value = try container.decode(String.self)
+            // Previously serialized as "multilingual" before Global was added.
+            if value == "multilingual" {
+                self = .european
+            } else if let kind = Self(rawValue: value) {
+                self = kind
+            } else {
+                throw DecodingError.dataCorruptedError(
+                    in: container, debugDescription: "Unknown speech model: \(value)")
+            }
+        }
+
         var id: String { rawValue }
 
         var name: String {
@@ -158,27 +172,6 @@ final class SpeechModels {
         var id: String { rawValue }
 
         var name: String { self == .automatic ? "Automatic" : rawValue.capitalized }
-
-        /// ISO 639-1, as Cohere Transcribe takes it; nil lets the model recognize the language.
-        nonisolated var code: String? {
-            switch self {
-            case .automatic: nil
-            case .arabic: "ar"
-            case .chinese: "zh"
-            case .dutch: "nl"
-            case .english: "en"
-            case .french: "fr"
-            case .german: "de"
-            case .greek: "el"
-            case .italian: "it"
-            case .japanese: "ja"
-            case .korean: "ko"
-            case .polish: "pl"
-            case .portuguese: "pt"
-            case .spanish: "es"
-            case .vietnamese: "vi"
-            }
-        }
     }
 
     fileprivate struct File: Sendable {
