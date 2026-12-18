@@ -43,7 +43,7 @@
                 <button class="push" onclick={() => (navigation.page = "models")}>Models…</button>
             </Row>
         {/if}
-        {#if settings.cleanup || model.kind === "installed"}
+        {#if (supported && settings.cleanup) || model.kind !== "absent"}
             <Divider />
             {#if model.kind === "downloading"}
                 <Row title="Downloading S1-mini by Superwhisper…" subtitle="{Math.round(model.fraction * 100)}% of 1.5 GB">

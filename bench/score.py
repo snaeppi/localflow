@@ -54,7 +54,7 @@ def cer(refs, hyps):
     if not pairs:
         return float("nan")
     refs, hyps = zip(*pairs)
-    return 100 * jiwer.cer(list(refs), [h or "<empty>" for h in hyps])
+    return 100 * jiwer.cer(list(refs), list(hyps))
 
 
 def pct(xs, q):

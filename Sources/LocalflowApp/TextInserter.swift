@@ -184,9 +184,8 @@ final class TextInserter {
     /// Han, kana, CJK punctuation and full-width forms. (Korean is written with spaces.)
     private static func writtenWithoutSpaces(_ character: Character) -> Bool {
         guard let scalar = character.unicodeScalars.first?.value else { return false }
-        return (0x3000...0x30FF).contains(scalar) || (0x3400...0x4DBF).contains(scalar)
-            || (0x4E00...0x9FFF).contains(scalar) || (0xF900...0xFAFF).contains(scalar)
-            || (0xFF00...0xFFEF).contains(scalar) || (0x20000...0x3134F).contains(scalar)
+        return Transcriber.isHan(character)
+            || (0x3000...0x30FF).contains(scalar) || (0xFF00...0xFFEF).contains(scalar)
     }
 
     private static func characterBeforeCursor() -> Character? {
