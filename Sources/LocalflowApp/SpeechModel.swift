@@ -4,46 +4,55 @@ import Synchronization
 import os
 
 /// The speech models, downloaded when the user picks one (in the walkthrough or Settings › Models)
-/// rather than shipped in the app, so each can be removed. Both are FluidAudio's Core ML conversions of
-/// NVIDIA Parakeet, pinned to a Hugging Face revision and checked file by file against SHA-256 sums
-/// taken from it (`scripts/speech-model-manifest.py` prints them for a new revision).
+/// rather than shipped in the app, so each can be removed. All three are FluidAudio's Core ML conversions,
+/// of NVIDIA Parakeet (English, European) and Cohere Transcribe 2 Nano (Global), pinned to a Hugging Face
+/// revision and checked file by file against SHA-256 sums taken from it (`scripts/speech-model-manifest.py`
+/// prints them for a new revision).
 @MainActor @Observable
 final class SpeechModels {
     enum Kind: String, CaseIterable, Codable, Identifiable {
-        case english, multilingual
+        case english, european, global
 
         var id: String { rawValue }
 
         var name: String {
             switch self {
             case .english: "English"
-            case .multilingual: "Multilingual"
+            case .european: "European"
+            case .global: "Global"
             }
         }
 
         var modelName: String {
             switch self {
             case .english: "Parakeet Unified 0.6B"
-            case .multilingual: "Parakeet v3 0.6B"
+            case .european: "Parakeet v3 0.6B"
+            case .global: "Cohere Transcribe 2 Nano"
             }
         }
 
         /// Parakeet v3's languages (NVIDIA's model card).
-        static let multilingualLanguages = [
+        static let europeanLanguages = [
             "Bulgarian", "Croatian", "Czech", "Danish", "Dutch", "English", "Estonian", "Finnish", "French", "German",
             "Greek", "Hungarian", "Italian", "Latvian", "Lithuanian", "Maltese", "Polish", "Portuguese", "Romanian",
             "Russian", "Slovak", "Slovenian", "Spanish", "Swedish", "Ukrainian",
         ]
         /// The same, as language codes, to suggest the model to people whose Mac uses one of them.
-        static let multilingualCodes: Set<String> = [
+        static let europeanCodes: Set<String> = [
             "bg", "hr", "cs", "da", "nl", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro",
             "ru", "sk", "sl", "es", "sv", "uk",
         ]
+        /// Cohere Transcribe 2 Nano's languages (its model card).
+        static var globalLanguages: [String] { Language.allCases.filter { $0 != .automatic }.map(\.name) }
+        /// The Global model's languages that the others lack.
+        static let globalCodes: Set<String> = ["ar", "ja", "ko", "vi", "zh"]
 
-        /// Multilingual when the Mac's languages include one of v3's besides English.
+        /// Global when the Mac's languages include one only it knows, else European when they include one of
+        /// v3's besides English.
         static var suggested: Kind {
             let codes = Locale.preferredLanguages.compactMap { Locale(identifier: $0).language.languageCode?.identifier }
-            return codes.contains(where: multilingualCodes.contains) ? .multilingual : .english
+            if codes.contains(where: globalCodes.contains) { return .global }
+            return codes.contains(where: europeanCodes.contains) ? .european : .english
         }
 
         /// Cleanup's model (S1-mini) was trained on English only.
@@ -55,7 +64,8 @@ final class SpeechModels {
         fileprivate nonisolated var folder: String {
             switch self {
             case .english: "parakeet-unified-en-0.6b"
-            case .multilingual: "parakeet-tdt-0.6b-v3"
+            case .european: "parakeet-tdt-0.6b-v3"
+            case .global: "cohere-transcribe-2.0-nano-coreml"
             }
         }
 
@@ -63,8 +73,10 @@ final class SpeechModels {
             switch self {
             case .english:
                 URL(string: "https://huggingface.co/FluidInference/parakeet-unified-en-0.6b-coreml/resolve/d32e972dd4315f1dc3f6be28fb2aab0ab3e80358/")!
-            case .multilingual:
+            case .european:
                 URL(string: "https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml/resolve/7dd20fe6b1797d35f5e3307e8b1732d9a178edfe/")!
+            case .global:
+                URL(string: "https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml/resolve/79acae34e5ca9a7f6c21615788db8fd67305423e/")!
             }
         }
 
@@ -73,7 +85,8 @@ final class SpeechModels {
         fileprivate nonisolated var files: [File] {
             switch self {
             case .english: Self.englishFiles
-            case .multilingual: Self.multilingualFiles
+            case .european: Self.europeanFiles
+            case .global: Self.globalFiles
             }
         }
 
@@ -94,7 +107,7 @@ final class SpeechModels {
             File("parakeet_unified_joint_decision_single_step.mlmodelc/weights/weight.bin", 3446978, "06831afa6d1beb0c0b10350ebf7886bc37638e951d14e738d7e06fbd2a05012f"),
             File("vocab.json", 15088, "e1a7bff4f5df133c0f4ad47b8e43c96f6bf1865d99126a4c4725ef51d0108bec"),
         ]
-        private nonisolated static let multilingualFiles = [
+        private nonisolated static let europeanFiles = [
             File("Decoder.mlmodelc/analytics/coremldata.bin", 243, "4238c4e81ecd0dc94bd7dfbb60f7e2cc824107c1ffe0387b8607b72833dba350"),
             File("Decoder.mlmodelc/coremldata.bin", 554, "18647af085d87bd8f3121c8a9b4d4564c1ede038dab63d295b4e745cf2d7fb99"),
             File("Decoder.mlmodelc/metadata.json", 3427, "a39e93cd8371b8ded92635c7804fcd0590f0d1dd9415c6d19a0484be073077d9"),
@@ -119,6 +132,53 @@ final class SpeechModels {
             File("parakeet_v3_vocab.json", 151122, "7ec60e05f1b24480736ec0eed40900f4626bce1fa9a60fd700ec7e2a59198735"),
             File("parakeet_vocab.json", 151122, "7ec60e05f1b24480736ec0eed40900f4626bce1fa9a60fd700ec7e2a59198735"),
         ]
+        /// The INT8 encoder, the FP16 decoder FluidAudio uses for Nano (`v4`) and the vocabulary; the
+        /// repository also holds other precisions and decoder versions.
+        private nonisolated static let globalFiles = [
+            File("q8/cohere_decoder_cache_external_v4.mlmodelc/analytics/coremldata.bin", 243, "a41164899ccfa5303fe62d87796f4bf5df43bb415d72abc46f7b88c8b9d0cb08"),
+            File("q8/cohere_decoder_cache_external_v4.mlmodelc/coremldata.bin", 1127, "00c43be36ed504cc3a3b32c1e7b16e8ed41c9d8e55fdcf4a16f7def5a191cbba"),
+            File("q8/cohere_decoder_cache_external_v4.mlmodelc/metadata.json", 8703, "75d4b5b4eaa8b5f590ec34092cb14fbf9b48de09f726930c09ddceb14c357008"),
+            File("q8/cohere_decoder_cache_external_v4.mlmodelc/model.mil", 193766, "e01bc229146924fb5a8f5aa72f104dfd263ebe360189cc4a99815296ce29d386"),
+            File("q8/cohere_decoder_cache_external_v4.mlmodelc/weights/weight.bin", 167981120, "466109cd7329c4c821a9dcd6fe100280aa07a64c7f2882a40788243d6403417f"),
+            File("q8/cohere_encoder_v3.mlmodelc/analytics/coremldata.bin", 243, "c467108ec9242bedfdc18019cd433fd7af1aeaeee579b1ca7282f7cb78cc0287"),
+            File("q8/cohere_encoder_v3.mlmodelc/coremldata.bin", 758, "a8a91233101c67e7cf5b20651960075b78cb84ddfefe5ddcbf2ff364c1505192"),
+            File("q8/cohere_encoder_v3.mlmodelc/metadata.json", 3600, "35483b73da322692e7900ed793e8aa8430a89da6bc436f021fee4d32a2e4a5ab"),
+            File("q8/cohere_encoder_v3.mlmodelc/model.mil", 1276775, "f3e39a468d1056b3aaab655dc1d4a56fc51052c50f5ca75c647e4e72e7b1461a"),
+            File("q8/cohere_encoder_v3.mlmodelc/weights/weight.bin", 359977728, "6c7432dab450c7ada136c3b7efaceaac68cbddfba32c0cf664b07e79c8229475"),
+            File("q8/vocab.json", 322131, "43439bf10b6818ed8df748a119abd0c8bd8d4d783baf5fa470d3a16903311076"),
+        ]
+    }
+
+    /// The language the Global model transcribes in (Settings › Models). The Parakeet models recognize the
+    /// language themselves.
+    enum Language: String, CaseIterable, Codable, Identifiable {
+        case automatic, arabic, chinese, dutch, english, french, german, greek, italian, japanese, korean, polish,
+            portuguese, spanish, vietnamese
+
+        var id: String { rawValue }
+
+        var name: String { self == .automatic ? "Automatic" : rawValue.capitalized }
+
+        /// ISO 639-1, as Cohere Transcribe takes it; nil lets the model recognize the language.
+        nonisolated var code: String? {
+            switch self {
+            case .automatic: nil
+            case .arabic: "ar"
+            case .chinese: "zh"
+            case .dutch: "nl"
+            case .english: "en"
+            case .french: "fr"
+            case .german: "de"
+            case .greek: "el"
+            case .italian: "it"
+            case .japanese: "ja"
+            case .korean: "ko"
+            case .polish: "pl"
+            case .portuguese: "pt"
+            case .spanish: "es"
+            case .vietnamese: "vi"
+            }
+        }
     }
 
     fileprivate struct File: Sendable {

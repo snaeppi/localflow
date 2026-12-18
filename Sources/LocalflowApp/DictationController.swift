@@ -371,7 +371,7 @@ final class DictationController {
                 // Starting the sound holds the main thread ~30 ms while the output device starts, a quarter to
                 // a third of release to paste if it came before the transcription, so it plays while the model
                 // runs.
-                async let transcription = transcriber.transcribe(samples)
+                async let transcription = transcriber.transcribe(samples, language: settings.speechLanguage)
                 playStopSound()
                 let transcript = try await transcription.trimmingCharacters(in: .whitespacesAndNewlines)
                 let transcribed = ContinuousClock.now
@@ -565,7 +565,7 @@ final class DictationController {
             shortcut: (settings.toggleShortcut ?? settings.pushToTalkShortcut)?.title ?? "", cleanup: settings.cleansUp)
     }
 
-    /// The recording window's cleanup button. Without the model, or with the multilingual speech model, it
+    /// The recording window's cleanup button. Without the model, or with a speech model other than English, it
     /// opens Settings › Cleanup, which explains the 1.5 GB download or that cleanup is English-only.
     private func toggleCleanup() {
         if settings.speechModel.supportsCleanup, settings.cleanup || rewriteModel.isInstalled {
@@ -654,7 +654,7 @@ final class DictationController {
             let rms = sqrt(samples.reduce(0) { $0 + $1 * $1 } / Float(max(samples.count, 1)))
             let firstSound = samples.firstIndex { abs($0) > 1e-4 }.map { "\($0 * 1000 / 16_000) ms" } ?? "never"
             let t1 = ContinuousClock.now
-            let text = try await transcriber.transcribe(samples)
+            let text = try await transcriber.transcribe(samples, language: settings.speechLanguage)
             let micStart = recording.firstAudio.map { "\(($0 - t0).milliseconds) ms" } ?? "no audio"
             return "device \(device) · mic start \(micStart) · \(samples.count) samples @16k · rms \(String(format: "%.4f", rms)) · first non-silent sample \(firstSound) · asr \((ContinuousClock.now - t1).milliseconds) ms · \(text.count) chars"
         } catch {

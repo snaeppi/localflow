@@ -98,6 +98,12 @@ final class AppSettings {
         }
     }
 
+    /// The language the Global model transcribes in (Settings › Models); Automatic recognizes it in each
+    /// dictation.
+    var speechLanguage: SpeechModels.Language {
+        didSet { save() }
+    }
+
     /// Clean up transcripts with the optional model (RewriteModel) before pasting. Only with the English
     /// speech model: see `cleansUp`.
     var cleanup: Bool {
@@ -231,6 +237,7 @@ final class AppSettings {
         whileRecording = stored.whileRecording ?? .pause
         boostMicrophone = stored.boostMicrophone ?? true
         speechModel = stored.speechModel ?? SpeechModels.Kind.suggested
+        speechLanguage = stored.speechLanguage ?? .automatic
         cleanup = stored.cleanup ?? false
         learnCorrections = stored.learnCorrections ?? true
         vocabulary = stored.vocabulary ?? Vocabulary()
@@ -268,6 +275,7 @@ final class AppSettings {
         var whileRecording: SystemAudio.WhileRecording?
         var boostMicrophone: Bool?
         var speechModel: SpeechModels.Kind?
+        var speechLanguage: SpeechModels.Language?
         var cleanup: Bool?
         var learnCorrections: Bool?
         var vocabulary: Vocabulary?
@@ -292,8 +300,9 @@ final class AppSettings {
             toggleShortcut: StoredShortcut(toggleShortcut), pushToTalkShortcut: StoredShortcut(pushToTalkShortcut),
             cancelShortcut: cancelShortcut, mouseShortcut: mouseShortcut, soundEffects: soundEffects,
             soundVolume: soundVolume, whileRecording: whileRecording, boostMicrophone: boostMicrophone,
-            speechModel: speechModel, cleanup: cleanup, learnCorrections: learnCorrections, vocabulary: vocabulary,
-            theme: theme, showRecordingWindow: showRecordingWindow,
+            speechModel: speechModel, speechLanguage: speechLanguage, cleanup: cleanup,
+            learnCorrections: learnCorrections, vocabulary: vocabulary, theme: theme,
+            showRecordingWindow: showRecordingWindow,
             alwaysShowRecordingWindow: alwaysShowRecordingWindow, showInDock: showInDock,
             recordOnMenuBarClick: recordOnMenuBarClick, modelActiveDuration: modelActiveDuration,
             silenceRemoval: silenceRemoval, normalization: normalization, clipboard: clipboard,
@@ -397,6 +406,7 @@ final class AppSettings {
         whileRecording = stored.whileRecording ?? whileRecording
         boostMicrophone = stored.boostMicrophone ?? boostMicrophone
         speechModel = stored.speechModel ?? speechModel
+        speechLanguage = stored.speechLanguage ?? speechLanguage
         cleanup = stored.cleanup ?? cleanup
         learnCorrections = stored.learnCorrections ?? learnCorrections
         vocabulary = stored.vocabulary ?? Vocabulary()

@@ -1,4 +1,5 @@
-"""Build a multilingual test set from Common Voice 17 and FLEURS for benchmarking Parakeet TDT v3.
+"""Build a multilingual test set from Common Voice 17 and FLEURS for benchmarking the European and Global
+speech models (Parakeet TDT v3, Cohere Transcribe 2 Nano).
 
 Samples clips of 2-25 s (typical push-to-talk length, and within the model's single-window limit)
 from the Common Voice 17 test split and from the FLEURS test split of each language, and writes
@@ -21,15 +22,17 @@ from huggingface_hub import HfFileSystem
 CV_REPO = "datasets/fixie-ai/common_voice_17_0@34f78a43893414e7b6e271ba94c1d5e05f18b239"
 FLEURS_REPO = "datasets/google/fleurs@70bb2e84b976b7e960aa89f1c648e09c59f894dd"
 # ISO code -> (Common Voice directory, FLEURS directory); None where a corpus lacks the language.
-# Swedish is "sv-SE" in Common Voice, Spanish is Latin American ("es_419") in FLEURS.
+# Swedish is "sv-SE" in Common Voice, Spanish is Latin American ("es_419") in FLEURS, Chinese is Mandarin
+# in simplified characters ("cmn_hans_cn") and only in FLEURS: this copy of Common Voice has none.
 LANGUAGES = {
-    "bg": ("bg", "bg_bg"), "cs": ("cs", "cs_cz"), "da": ("da", "da_dk"), "de": ("de", "de_de"),
-    "el": ("el", "el_gr"), "en": ("en", "en_us"), "es": ("es", "es_419"), "et": ("et", "et_ee"),
-    "fi": ("fi", "fi_fi"), "fr": ("fr", "fr_fr"), "hr": (None, "hr_hr"), "hu": ("hu", "hu_hu"),
-    "it": ("it", "it_it"), "lt": ("lt", "lt_lt"), "lv": ("lv", "lv_lv"), "mt": (None, "mt_mt"),
-    "nl": ("nl", "nl_nl"), "pl": ("pl", "pl_pl"), "pt": ("pt", "pt_br"), "ro": ("ro", "ro_ro"),
-    "ru": ("ru", "ru_ru"), "sk": ("sk", "sk_sk"), "sl": ("sl", "sl_si"), "sv": ("sv-SE", "sv_se"),
-    "uk": ("uk", "uk_ua"),
+    "ar": ("ar", "ar_eg"), "bg": ("bg", "bg_bg"), "cs": ("cs", "cs_cz"), "da": ("da", "da_dk"),
+    "de": ("de", "de_de"), "el": ("el", "el_gr"), "en": ("en", "en_us"), "es": ("es", "es_419"),
+    "et": ("et", "et_ee"), "fi": ("fi", "fi_fi"), "fr": ("fr", "fr_fr"), "hr": (None, "hr_hr"),
+    "hu": ("hu", "hu_hu"), "it": ("it", "it_it"), "ja": ("ja", "ja_jp"), "ko": ("ko", "ko_kr"),
+    "lt": ("lt", "lt_lt"), "lv": ("lv", "lv_lv"), "mt": (None, "mt_mt"), "nl": ("nl", "nl_nl"),
+    "pl": ("pl", "pl_pl"), "pt": ("pt", "pt_br"), "ro": ("ro", "ro_ro"), "ru": ("ru", "ru_ru"),
+    "sk": ("sk", "sk_sk"), "sl": ("sl", "sl_si"), "sv": ("sv-SE", "sv_se"), "uk": ("uk", "uk_ua"),
+    "vi": ("vi", "vi_vn"), "zh": (None, "cmn_hans_cn"),
 }
 MIN_S, MAX_S = 2.0, 25.0
 SR = 16000

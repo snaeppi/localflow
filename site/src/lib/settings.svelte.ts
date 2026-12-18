@@ -27,7 +27,25 @@ export const title = (s: Shortcut) => keycaps(s).join("");
 export const sameShortcut = (a: Shortcut | null, b: Shortcut | null) =>
     !!a && !!b && a.code === b.code && a.modifiers.join() === b.modifiers.join();
 
-export type SpeechModel = "english" | "multilingual";
+export type SpeechModel = "english" | "european" | "global";
+export const speechModelNames: Record<SpeechModel, string> = { english: "English", european: "European", global: "Global" };
+/** The language the Global model transcribes in (`SpeechModels.Language`). */
+export type SpeechLanguage =
+    | "automatic"
+    | "arabic"
+    | "chinese"
+    | "dutch"
+    | "english"
+    | "french"
+    | "german"
+    | "greek"
+    | "italian"
+    | "japanese"
+    | "korean"
+    | "polish"
+    | "portuguese"
+    | "spanish"
+    | "vietnamese";
 export type ModelState = { kind: "installed" } | { kind: "absent" } | { kind: "downloading"; fraction: number };
 export type CleanupModelState =
     | { kind: "absent" }
@@ -80,8 +98,10 @@ class Settings {
     speechModel = $state<SpeechModel>("english");
     models = $state<Record<SpeechModel, ModelState>>({
         english: { kind: "installed" },
-        multilingual: { kind: "absent" },
+        european: { kind: "absent" },
+        global: { kind: "absent" },
     });
+    speechLanguage = $state<SpeechLanguage>("automatic");
     cleanup = $state(false);
     /** As after turning cleanup on once: the model downloaded and converted. */
     cleanupModel = $state<CleanupModelState>({ kind: "installed" });

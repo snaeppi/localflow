@@ -120,8 +120,8 @@
                 </div>
             </div>
             <p class="note">
-                {#if dictation.scene.model === "multilingual"}
-                    French uses the multilingual model, which has no cleanup.
+                {#if dictation.scene.model === "european"}
+                    French uses the European model, which has no cleanup.
                 {/if}
                 The voices are synthesized (Kokoro TTS); the transcripts and cleanups are Localflow's own output for
                 these recordings (if you release early, the transcript stops where the recording did), and the

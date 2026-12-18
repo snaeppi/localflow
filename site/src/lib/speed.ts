@@ -31,7 +31,7 @@ export const charts: Chart[] = [
                 ],
             },
             {
-                label: "Multilingual (Parakeet v3 0.6B)",
+                label: "European (Parakeet v3 0.6B)",
                 bars: [
                     { name: "Localflow", detail: "Neural Engine and CPU", value: 35, p90: 51, localflow: true },
                     { name: "FluidAudio 0.17.7", detail: "Neural Engine", value: 83, p90: 108 },

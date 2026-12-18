@@ -71,9 +71,9 @@ scripts/build-app.sh --install`;
         <h1>Localflow</h1>
         <p class="lede">Dictation for the Mac menu bar. Hold a key, speak, release, and the text is pasted at the cursor.</p>
         <p class="sub">
-            Speech is transcribed on your Mac with NVIDIA's Parakeet models, in English or in 25 European languages, and
-            a small optional model cleans up the transcript. Your audio and text never leave the Mac. For Apple Silicon and
-            macOS 26; open source under Apache 2.0.
+            Speech is transcribed on your Mac by the model you choose: English, 25 European languages, or 14 languages
+            including Chinese, Japanese and Korean. A small optional model cleans up English transcripts. Your audio and
+            text never leave the Mac. For Apple Silicon and macOS 26; open source under Apache 2.0.
         </p>
         <div class="actions">
             <a class="button primary" href={repo}>{@render github(16)} Source on GitHub</a>
@@ -117,10 +117,10 @@ scripts/build-app.sh --install`;
             </p>
         </div>
         <div class="feature">
-            <h3>English or 25 European languages</h3>
+            <h3>Three speech models</h3>
             <p>
-                Parakeet Unified 0.6B for English: on dictation-style speech it tied the most accurate model tested, at a
-                third of its latency. Parakeet v3 0.6B for Bulgarian to Ukrainian, recognizing the language as you speak.
+                Parakeet Unified for English ties the most accurate model tested on dictation, at a third of its latency.
+                Parakeet v3 covers 25 European languages, Cohere Transcribe 2 Nano 14 with Chinese, Japanese and Korean.
             </p>
         </div>
         <div class="feature">
@@ -135,7 +135,7 @@ scripts/build-app.sh --install`;
     <section id="speed" class="speed">
         <h2>Speed</h2>
         <p class="section-lede">
-            Localflow runs the speech models' decoders and the cleanup model on its own C code instead of the usual
+            Localflow runs the Parakeet models' decoders and the cleanup model on its own C code instead of the usual
             libraries, and the cleanup model uses the SME matrix units of M4 and newer chips. Measured on an M4 Pro
             (macOS 27.0) in October 2026, with a second of idle before each dictation as between real ones; methods and
             commands are in <a href="{repo}/blob/main/bench/README.md">bench/README.md</a>.
@@ -166,7 +166,7 @@ scripts/build-app.sh --install`;
         </div>
         <p>
             The build signs the app with a local identity, so macOS keeps its permissions across rebuilds. On first launch a
-            short walkthrough lets you choose the speech model (English, 0.6 GB, or multilingual, 0.5 GB), which downloads
+            short walkthrough lets you choose the speech model (English, European or Global, 0.5–0.6 GB), which downloads
             while you grant Microphone and Accessibility access and try a dictation.
         </p>
     </section>
@@ -175,7 +175,7 @@ scripts/build-app.sh --install`;
 <footer>
     <p>
         Localflow is open source under Apache 2.0. The models keep their own licenses: NVIDIA's Parakeet models are CC BY
-        4.0, S1-mini by Superwhisper is Apache 2.0.
+        4.0, Cohere Transcribe 2 Nano and S1-mini by Superwhisper are Apache 2.0.
     </p>
     <p><a href={repo}>github.com/snaeppi/localflow</a></p>
 </footer>

@@ -1,11 +1,13 @@
 # Speech model benchmarks
 
-How Localflow's speech model was chosen, measured on the target machine: MacBook Pro, Apple M4 Pro
-(12 cores, 24 GB), macOS 27, October 2026.
+How Localflow's speech models were chosen, measured on the target machine: MacBook Pro, Apple M4 Pro
+(12 cores, 24 GB), macOS 27, October and December 2026.
 
-**Result: NVIDIA Parakeet Unified 0.6B (CoreML int8, Neural Engine, via FluidAudio 0.17.7).** On
-dictation-style speech it is statistically tied with the most accurate model tested (Cohere Transcribe
-2B) at a third of the latency, it uses almost no RAM, and its latency doesn't move when the GPU is busy.
+**Result: NVIDIA Parakeet Unified 0.6B (CoreML int8, Neural Engine, via FluidAudio 0.17.7) for
+English.** On dictation-style speech it is statistically tied with the most accurate model tested (Cohere
+Transcribe 2B) at a third of the latency, it uses almost no RAM, and its latency doesn't move when the GPU
+is busy. Parakeet TDT v3 covers 25 European languages the same way, and Cohere Transcribe 2 Nano 14
+languages, Arabic, Chinese, Japanese, Korean and Vietnamese among them (both on the Neural Engine too).
 
 ## Test set
 
@@ -34,13 +36,19 @@ revision; the references keep case and punctuation.
 | Common Voice 17 (`cv-*`) | read sentences, many speakers and microphones, mean 5.5 s (`fixie-ai/common_voice_17_0`) |
 | FLEURS (`fleurs-*`) | read Wikipedia sentences, one recording per sentence, mean 11.6 s (`google/fleurs`) |
 
+**Global test set** (for Cohere Transcribe 2 Nano): the same script for the five of Nano's languages that
+no Parakeet covers, Arabic, Chinese (Mandarin, FLEURS only), Japanese, Korean and Vietnamese. 270 clips,
+39.5 min, mean 8.8 s, 31 over 15 s.
+
 ## Metrics
 
 - **WER**: pooled per subset after the Whisper English normalizer (as on the leaderboard), or Whisper's
   basic normalizer (lowercase, punctuation, symbols and bracketed text removed, diacritics kept) on the
-  multilingual set; "avg" is the mean over subsets. Paired bootstrap (2,000 resamples) for differences.
-- **PnC WER**: WER without normalization on Common Voice (and FLEURS on the multilingual set), so
-  punctuation and capitalization errors count — what you'd actually have to fix by hand.
+  multilingual sets, with Arabic's vowel marks removed; Chinese and Japanese, written without spaces, get
+  the character error rate (CER) instead. "avg" is the mean over subsets. Paired bootstrap (2,000
+  resamples) for differences.
+- **PnC WER**: WER without normalization on Common Voice (and FLEURS on the multilingual sets; not Chinese
+  or Japanese), so punctuation and capitalization errors count — what you'd actually have to fix by hand.
 - **Latency**: wall-clock per clip for the transcription call only (audio already in memory), after a
   warm-up.
 - **Memory**: process footprint (and MLX peak). Neural Engine weights live outside the process, so CoreML
@@ -56,6 +64,7 @@ revision; the references keep case and punctuation.
 | Cohere Transcribe 2B int8 (CoreML, ANE)² | 6.71 | — | 9.2 | 609 ms | 556 / 628 / 774 ms | 0.6 GB + ANE |
 | Granite Speech 4.1 2B 4-bit LM (MLX, GPU) | 6.50 | — | 8.3 | 463 ms | 299 / 513 / 744 ms | 6.2 GB |
 | Qwen3-ASR 1.7B 8-bit (MLX, GPU) | 7.32 | — | 12.8 | 326 ms | 235 / 344 / 625 ms | 3.6 GB |
+| Cohere Transcribe 2 Nano int8 (CoreML, ANE)³ | 7.05 | 5.14 | 11.4 | 150 ms | 119 / 159 / 252 ms | ~100 MB + ANE |
 | Parakeet Ultra 0.6B (CoreML, ANE) | 7.32 | 5.08 | 14.2 | 47 ms | 40 / 48 / 67 ms | ~25 MB + ANE |
 | Parakeet TDT 0.6B v2 (CoreML, ANE) | 7.50 | 5.08 | 13.8 | 44 ms | 40 / 45 / 58 ms | ~25 MB + ANE |
 | Parakeet TDT 0.6B v3 (CoreML, ANE) | 7.95 | 5.37 | 13.7 | 44 ms | 39 / 46 / 62 ms | ~20 MB + ANE |
@@ -64,7 +73,8 @@ revision; the references keep case and punctuation.
 
 ¹ With Localflow's closing-period rule (see below). ² FluidAudio's port pads every call to a fixed 35 s
 window (encoder ~390 ms on the ANE) and decodes at ~10 ms/token; CoreML also spends **~100 s**
-recompiling it after every app update (Parakeet: ~9–13 s).
+recompiling it after every app update (Parakeet: ~9–13 s). ³ Verbatim mode, FluidAudio 0.18.7, December 2026
+(see "Cohere Transcribe 2 Nano (the Global model)" below).
 
 Per-subset WER:
 
@@ -75,6 +85,7 @@ Per-subset WER:
 | Granite Speech 4.1 | 8.33 | 5.09 | 9.07 | 9.02 | 2.75 | 4.74 |
 | Parakeet v2 | 9.38 | 7.92 | 11.49 | 7.79 | 3.49 | 4.92 |
 | Parakeet Ultra | 8.85 | 8.91 | 10.63 | 7.66 | 3.03 | 4.80 |
+| Cohere Transcribe 2 Nano | 9.69 | 7.07 | 9.15 | 7.60 | 3.12 | 5.65 |
 | Apple SpeechTranscriber | 12.40 | 13.01 | 11.73 | 8.10 | 4.59 | 7.90 |
 
 ### Significance (paired bootstrap, 95% CI of the WER difference)
@@ -121,6 +132,101 @@ The one systematic model difference was the closing period: Parakeet Unified dro
 sentences (the audio stops right at the last word), Cohere never did. Appending a period to multi-word
 transcripts that end without punctuation cut PnC WER 13.8 → 12.4 on Common Voice and 7.3 → 5.2 on the
 built-in-mic recordings. (Padding the audio with silence instead was inconsistent across microphones.)
+
+### Cohere Transcribe 2 Nano (the Global model)
+
+[Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) (450M: a
+FastConformer encoder and a 4-layer transformer decoder; Apache 2.0) transcribes 14 languages, five of
+which no Parakeet covers: Arabic, Chinese, Japanese, Korean and Vietnamese. It is also published at 5.77
+average WER on the [Open ASR Leaderboard](https://huggingface.co/spaces/hf-audio/open_asr_leaderboard)'s
+nine English sets (v1.19.0, December 2026), against 6.93 for Parakeet TDT 0.6B v2 and 7.04 for v3, in its
+default verbatim mode with the language detected (Parakeet Unified isn't on the leaderboard; its
+[model card](https://huggingface.co/nvidia/parakeet-unified-en-0.6b) gives 5.91 on the older set, against
+6.04 for v2). So it was measured in English and in the European languages it shares with v3 as well as in
+its own. Its other mode, clean, is documented as dropping fillers and repeated words.
+
+It runs through FluidAudio 0.18.7's `CoherePipeline`
+([FluidInference/cohere-transcribe-2.0-nano-coreml](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml)
+`q8`: int8 encoder, fp16 decoder, Neural Engine), checked against 🤗 Transformers in fp32 (`hf_bench.py`):
+409 of 420 English transcripts identical, WER +0.01 (95% CI [−0.03, +0.06]). Moving to FluidAudio 0.18.7
+left the shipped Parakeet pipelines' transcripts identical (420 English clips with each model, 240
+multilingual) and their latency unchanged.
+
+**English.** Against the shipped English pipeline, English named (PnC: Common Voice, Parakeet with its
+closing period, as `Transcriber.finalize` adds it):
+
+| | avg WER, test set / 4,200 | dictation-like, test set / 4,200 | PnC, 4,200 | back to back p50 / p90 | after 1 s idle | cores busy |
+|---|---|---|---|---|---|---|
+| Parakeet Unified (shipped) | 7.29 / 7.47 | **4.36 / 5.38** | 12.69 | **18 / 36 ms** | **33 / 52 ms** | **90 / 191 ms** |
+| Nano, verbatim | **7.05 / 7.05** | 5.14 / 5.98 | 12.93 | 150 / 252 ms | 185 / 296 ms | 217 / 370 ms |
+| Nano, clean | 7.52 / 7.72 | 5.06 / 5.90 | 12.78 | 146 / 241 ms | 181 / 279 ms | – |
+
+| Nano verbatim − Parakeet Unified, 4,200 clips | Δ WER | 95% CI |
+|---|---|---|
+| all | −0.52 | [−0.72, −0.32] |
+| dictation-like | +0.60 | [+0.34, +0.86] |
+| Common Voice | +0.76 | [+0.12, +1.46] |
+| LibriSpeech-other | −0.17 | [−0.53, +0.16] |
+| VoxPopuli | +1.10 | [+0.72, +1.50] |
+| dictation-like, clean mode | +0.52 | [+0.27, +0.77] |
+
+Nano's overall lead comes from conversation (4,200 clips: AMI 7.39 → 6.83, Earnings22 10.46 → 7.97,
+GigaSpeech 9.92 → 8.73); on dictation-like speech it is clearly worse. On Common Voice it misses more
+words and names ("Why are gully covers round?" → "Wire gully covers round."); on VoxPopuli it also
+writes what was said where the references are the edited record ("And I also stress…", "the
+Parliament"), which the leaderboard's re-transcribed VoxPopuli rewards (Nano 1.60, v3 3.05) and these
+references count as errors. Clean mode removes fillers and repetitions only, so it scores worse on
+conversation, whose references keep them. Punctuation and case tie.
+
+On the cleanup test set (Kokoro voices) it was the other way round: against what was spoken, Nano's
+transcripts had 1.75 WER and Parakeet Unified's 2.62, and through S1-mini (`rewrite_harness`) WER
+2.7 → 1.9, checks 89 → 91%, hijacks 1 → 0, mostly self-corrections whose cue Parakeet misheard ("no
+wait" → "no weight", "sorry, Pooja" → "Sari Puja"). Nano's clean mode alone: 7.7 WER, 63% checks (fillers
+99%, but no corrections or lists), so it doesn't replace the cleanup, nor did it shorten it: 3.8 passes
+per dictation (verbatim 3.9, Parakeet's transcripts with their closing period 3.7), p50 ~21 ms in all
+three. Synthesized speech is cleaner than the real recordings above, which decide.
+
+Latency: FluidAudio's encoder always runs a 35 s window (p50 57 ms after 1 s idle), and the decoder took
+~5.7 ms per token (p50 121 ms for 21 tokens); there is no shorter export
+([FluidAudio#1045](https://github.com/FluidInference/FluidAudio/issues/1045)). GPU busy (60 clips) didn't
+slow it (p50 153 ms). "Cores busy": 12 `yes` processes, 1 s idle, all 420 clips, with more background
+load than for the tables below, where the same Parakeet pipeline took 29 ms (FluidAudio 0.17.7 and 0.18.7
+alternating under this load: p50 69–82 vs 76 ms).
+
+**European languages.** The four of Nano's languages in the multilingual test set (German, French,
+Spanish, Polish; 240 clips) tie: average over the eight subsets Parakeet v3 6.26, Nano 6.49 (clean 6.50);
+pooled 6.43 vs 6.15 (−0.28 [−1.21, +0.66]); back to back p50 20 vs 189 ms. Nano lacks 16 of v3's 25
+languages, Swedish, Finnish and Russian among those tested.
+
+**Its own languages.** On the Global test set, clean mode, language named:
+
+| | Common Voice | FLEURS |
+|---|---|---|
+| Arabic | 10.83 | 6.28 |
+| Chinese (CER) | – | 8.26 |
+| Japanese (CER) | 11.37 | 3.13 |
+| Korean | 22.00 | 9.03 |
+| Vietnamese | 13.89 | 7.59 |
+
+Average 10.26 over the nine subsets, the same in verbatim mode (read sentences have nothing to clean).
+Korean words carry their particles, so one wrong syllable costs a whole word. Latency p50 200 ms back to
+back: 117 ms up to 5 s, 271 ms for 10–25 s.
+
+**Language: detected or named.** Nano recognizes the language unless it is given one. Over the three test
+sets (930 clips) it took the wrong one on 3 of the 181 clips under 4 s ("Früh." → "Fruit."; Arabic as
+Spanish, Vietnamese as English) and on none of the 749 longer ones; otherwise detected and named
+transcripts differed by a comma or a word, either way. Average WER named / detected: Global set 10.26 /
+10.53, the four European languages 6.50 / 6.44, English 7.52 / 7.55. So the Global model recognizes the
+language by default, and Settings › Models can name it for short dictations in one language.
+
+**Punctuation and spacing.** After Chinese characters Nano writes ASCII commas and question marks (the fp32
+model in Transformers too), where Chinese uses full-width ones. `Transcriber.fullWidthPunctuation`
+replaces them, which took FLEURS Mandarin's CER counting punctuation from 13.1% to 10.2%; Japanese already
+gets 、 and 。. `TextInserter` adds no leading space before or after Chinese or Japanese text.
+
+**So** Parakeet Unified is the English model and v3 the European one, and Nano is the Global model, for
+the languages they lack. It runs in clean mode, since cleanup is English only: clean was no less accurate
+on dictation-like English or on the Global set, and worse only on conversation.
 
 ### In-app latency
 
@@ -234,7 +340,7 @@ Common Voice clips whose audio doesn't match the reference); pooled WER 7.570 bo
 
 Clips of 10.2–15 s are unchanged (51 ms); over 15 s, p50 83 → 72 ms.
 
-### The multilingual model's pipeline (`ParakeetV3`)
+### The European model's pipeline (`ParakeetV3`)
 
 Localflow runs Parakeet v3's pipeline itself too. FluidAudio's `AsrManager` (`ASRConfig.default`) runs v3
 as a CoreML preprocessor on the CPU (audio to mel, in fp16 with int8 DFT and mel weights), the 6-bit
@@ -392,12 +498,38 @@ scratch/asr-research/venv/bin/python -I bench/build_multilingual_testset.py scra
 for set in testset testset-ml; do for e in parakeet-v3 parakeet-v3-localflow; do
   .build/release/localflow-bench $e scratch/asr-research/$set/manifest.jsonl scratch/asr-research/results-$set/$e
 done; done
+
+# Cohere Transcribe 2 Nano, on the app's copy of the model (download Global in Settings › Models): both
+# modes on the English test set, with the fp32 reference in Transformers (CPU, ~1 s per clip)
+uv venv --python 3.12 scratch/cohere-nano/venv
+uv pip install --python scratch/cohere-nano/venv/bin/python "transformers[torch,audio]>=5.27.0"
+for m in verbatim clean; do
+  .build/release/localflow-bench cohere-nano$([ $m = clean ] && echo -clean) \
+    scratch/asr-research/testset/manifest.jsonl scratch/asr-research/results/cohere-nano-$m
+  scratch/cohere-nano/venv/bin/python -I bench/hf_bench.py scratch/asr-research/testset/manifest.jsonl \
+    scratch/asr-research/results/nano-hf-$m --mode $m
+done
+# The Global test set (~75 MB), language named and detected; localflow-bench reads each clip's language
+# (hf_bench.py: --language manifest), also on the multilingual test set's German, French, Spanish and Polish
+scratch/asr-research/venv/bin/python -I bench/build_multilingual_testset.py scratch/asr-research/testset-global \
+  --languages zh,ja,ko,ar,vi
+for auto in "" auto; do
+  BENCH_LANGUAGE=$auto .build/release/localflow-bench cohere-nano-clean \
+    scratch/asr-research/testset-global/manifest.jsonl scratch/asr-research/results-testset-global/cohere-nano-clean${auto:+-auto}
+done
+# Through the cleanup: Nano on the cleanup test set's audio, the cases with its transcripts as `asr`, then
+# rewrite_harness (below)
+.build/release/localflow-bench cohere-nano scratch/rewrite/testset/manifest.jsonl scratch/rewrite/nano
+python3 -c 'import json, sys; h = {r["id"]: r["hyp"] for r in map(json.loads, open(sys.argv[2]))}
+for c in map(json.loads, open(sys.argv[1])): print(json.dumps(dict(c, asr=h[c["id"]])))' \
+  scratch/rewrite/testset/cases.jsonl scratch/rewrite/nano.jsonl > scratch/rewrite/cases-nano.jsonl
 ```
 
 `localflow-bench` knobs (environment): `BENCH_IDLE_MS` (gap between clips), `BENCH_PAD_MS` /
-`BENCH_PAD_NOISE` (trailing padding), `BENCH_BREAKDOWN=1` (Cohere encoder/decoder split),
-`BENCH_SILENCE_REMOVAL=1` / `BENCH_NORMALIZE=1` (the app's `AudioProcessing` on each clip before the
-timed call, normalization first as in the app; `proc_ms` and `audio_s` per clip).
+`BENCH_PAD_NOISE` (trailing padding), `BENCH_BREAKDOWN=1` (Cohere and Nano encoder/decoder split),
+`BENCH_LANGUAGE=auto` (Nano detects each clip's language), `BENCH_SILENCE_REMOVAL=1` /
+`BENCH_NORMALIZE=1` (the app's `AudioProcessing` on each clip before the timed call, normalization first as
+in the app; `proc_ms` and `audio_s` per clip).
 
 Your own voice: turn on Advanced settings › Save recordings (they go to `~/Localflow/recordings`),
 dictate the lines of `dictation_script.txt`, then build a manifest with `user_manifest.py` and run the
