@@ -248,17 +248,15 @@ struct OnboardingView: View {
                 CardDivider()
                 Tip(symbol: "character.book.closed", text: "Fix a misheard name right after dictating, and Localflow learns it.")
             }
-            Card {
-                SettingRow(
-                    title: "Clean up transcripts",
-                    subtitle: settings.speechModel.supportsCleanup
-                        ? "Removes filler words and applies spoken corrections. Downloads \(RewriteModel.name) (1.5 GB)."
-                        : "Works with the English speech model only: its model was trained on English."
-                ) {
-                    // Off while it can't run; the choice is kept for the English model.
-                    Switch(
-                        title: "Clean up transcripts", isOn: Binding { settings.cleansUp } set: { settings.cleanup = $0 })
-                        .disabled(!settings.speechModel.supportsCleanup)
+            // Cleanup only runs with the English model (S1-mini knows English only).
+            if settings.speechModel.supportsCleanup {
+                Card {
+                    SettingRow(
+                        title: "Clean up transcripts",
+                        subtitle: "Removes filler words and applies spoken corrections. Downloads \(RewriteModel.name) (1.5 GB)."
+                    ) {
+                        Switch(title: "Clean up transcripts", isOn: $settings.cleanup)
+                    }
                 }
             }
         }

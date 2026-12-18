@@ -868,26 +868,23 @@ private struct CleanupPage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
-                if !settings.speechModel.supportsCleanup {
-                    Card {
+                Card {
+                    if settings.speechModel.supportsCleanup {
+                        SettingRow(
+                            title: "Clean up transcripts",
+                            subtitle: "Removes filler words, applies spoken corrections and formats lists"
+                        ) {
+                            Switch(title: "Clean up transcripts", isOn: $settings.cleanup)
+                        }
+                    } else {
+                        // In place of the switch, which couldn't be turned on; the choice is kept for the English
+                        // model.
                         SettingRow(
                             title: "Cleanup works with the English speech model",
                             subtitle: "Its model was trained on English only. You're dictating with the \(settings.speechModel.name) model."
                         ) {
                             Button("Models…", action: showModels)
                         }
-                    }
-                }
-                Card {
-                    SettingRow(
-                        title: "Clean up transcripts",
-                        subtitle: "Removes filler words, applies spoken corrections and formats lists"
-                    ) {
-                        // Off while it can't run; the choice is kept for the English model.
-                        Switch(
-                            title: "Clean up transcripts",
-                            isOn: Binding { settings.cleansUp } set: { settings.cleanup = $0 })
-                            .disabled(!settings.speechModel.supportsCleanup)
                     }
                     if settings.cleanup || model.isInstalled {
                         CardDivider()
