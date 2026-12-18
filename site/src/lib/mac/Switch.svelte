@@ -2,19 +2,17 @@
     // A 32 × 14 pt switch (Components.swift `Switch`: the mini system switch at 8/9 size).
     let {
         checked = $bindable(false),
-        disabled = false,
         label,
         onchange,
-    }: { checked?: boolean; disabled?: boolean; label: string; onchange?: (on: boolean) => void } = $props();
+    }: { checked?: boolean; label: string; onchange?: (on: boolean) => void } = $props();
 
     function toggle() {
-        if (disabled) return;
         checked = !checked;
         onchange?.(checked);
     }
 </script>
 
-<button class="switch" class:on={checked} {disabled} role="switch" aria-checked={checked} aria-label={label} onclick={toggle}>
+<button class="switch" class:on={checked} role="switch" aria-checked={checked} aria-label={label} onclick={toggle}>
     <span class="knob"></span>
 </button>
 
@@ -31,10 +29,6 @@
 
     .switch.on {
         background: var(--accent) !important;
-    }
-
-    .switch:disabled {
-        opacity: 0.45;
     }
 
     .knob {
@@ -55,11 +49,11 @@
         transform: translateX(10px);
     }
 
-    .switch:active:not(:disabled) .knob {
+    .switch:active .knob {
         width: 22px;
     }
 
-    .on:active:not(:disabled) .knob {
+    .on:active .knob {
         transform: translateX(7px);
     }
 </style>

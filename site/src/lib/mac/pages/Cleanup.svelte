@@ -29,25 +29,20 @@
     info="Cleanup uses [S1-mini by Superwhisper](https://huggingface.co/superwhisper/s1-mini/blob/main/LICENSE), a small language model trained for exactly this. It is downloaded once from Hugging Face (1.5 GB; 0.9 GB on disk), runs on this Mac like transcription, and adds about 25 ms."
 >
     {#snippet trailing()}<DeviceButton />{/snippet}
-    {#if !supported}
-        <Card>
+    <Card>
+        {#if supported}
+            <Row title="Clean up transcripts" subtitle="Removes filler words, applies spoken corrections and formats lists">
+                <Switch label="Clean up transcripts" checked={settings.cleanup} onchange={(on) => setCleanup(on)} />
+            </Row>
+        {:else}
+            <!-- In place of the switch, which couldn't be turned on (as in the app). -->
             <Row
                 title="Cleanup works with the English speech model"
                 subtitle="Its model was trained on English only. You're dictating with the {modelName} model."
             >
                 <button class="push" onclick={() => (navigation.page = "models")}>Models…</button>
             </Row>
-        </Card>
-    {/if}
-    <Card>
-        <Row title="Clean up transcripts" subtitle="Removes filler words, applies spoken corrections and formats lists">
-            <Switch
-                label="Clean up transcripts"
-                checked={settings.cleanup && supported}
-                disabled={!supported}
-                onchange={(on) => setCleanup(on)}
-            />
-        </Row>
+        {/if}
         {#if settings.cleanup || model.kind === "installed"}
             <Divider />
             {#if model.kind === "downloading"}
