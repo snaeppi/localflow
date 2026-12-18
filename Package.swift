@@ -12,7 +12,7 @@ let package = Package(
     ],
     dependencies: [
         // ASR/VAD only: opt out of FluidAudio's TTS, diarization and NeMo text-normalization traits.
-        .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.17.7", traits: []),
+        .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.7", traits: []),
     ],
     targets: [
         .executableTarget(
